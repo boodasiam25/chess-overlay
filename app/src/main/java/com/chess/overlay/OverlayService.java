@@ -34,7 +34,6 @@ public class OverlayService extends Service {
     private WindowManager wm;
     private LinearLayout box;
     private TextView tv;
-    private MediaProjection projection;
     private int w, h, dpi;
 
     @Override
@@ -66,7 +65,8 @@ public class OverlayService extends Service {
         cap.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                requestCapture();
+                startActivity(new Intent(OverlayService.this, CaptureActivity.class)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             }
         });
         box.addView(cap);
@@ -85,22 +85,24 @@ public class OverlayService extends Service {
         wm.addView(box, lp);
     }
 
-    private void requestCapture() {
-        try {
-            MediaProjectionManager mgr = (MediaProjectionManager)
-                    getSystemService(Context.MEDIA_PROJECTION_SERVICE);
-            Intent i = mgr.createScreenCaptureIntent();
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(i);
-        } catch (Exception e) {
-            tv.setText("ERR: " + e.getMessage());
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && "PROJ_OK".equals(intent.getAction())) {
+            int code = intent.getIntExtra("code", 0);
+            Intent data = intent.getParcelableExtra("data");
+            try {
+                captureNow(code, data);
+            } catch (Exception e) {
+                tv.setText("ERR: " + e.getMessage());
+            }
         }
+        return START_STICKY;
     }
 
-    public void onProjectionResult(int code, Intent data) {
+    private void captureNow(int code, Intent data) {
         MediaProjectionManager mgr = (MediaProjectionManager)
                 getSystemService(Context.MEDIA_PROJECTION_SERVICE);
-        projection = mgr.getMediaProjection(code, data);
+        MediaProjection projection = mgr.getMediaProjection(code, data);
         ImageReader reader = ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 2);
         VirtualDisplay vd = projection.createVirtualDisplay("cap",
                 w, h, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
