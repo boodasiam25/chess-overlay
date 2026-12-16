@@ -21,6 +21,7 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
+import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -62,7 +63,12 @@ public class OverlayService extends Service {
 
         Button cap = new Button(this);
         cap.setText("Capture");
-        cap.setOnClickListener(v -> requestCapture());
+        cap.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                requestCapture();
+            }
+        });
         box.addView(cap);
 
         int type = Build.VERSION.SDK_INT >= 26
@@ -99,17 +105,20 @@ public class OverlayService extends Service {
         VirtualDisplay vd = projection.createVirtualDisplay("cap",
                 w, h, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
                 reader.getSurface(), null, null);
-        new Handler(Looper.getMainLooper()).postDelayed(() -> {
-            Image img = reader.acquireLatestImage();
-            if (img != null) {
-                Bitmap bmp = imageToBitmap(img, w, h);
-                img.close();
-                save(bmp);
-            } else {
-                tv.setText("no image");
+        new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                Image img = reader.acquireLatestImage();
+                if (img != null) {
+                    Bitmap bmp = imageToBitmap(img, w, h);
+                    img.close();
+                    save(bmp);
+                } else {
+                    tv.setText("no image");
+                }
+                vd.release();
+                projection.stop();
             }
-            vd.release();
-            projection.stop();
         }, 500);
     }
 
